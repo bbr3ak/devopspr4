@@ -1,0 +1,45 @@
+name: mattermost-pr4
+
+services:
+  mattermost:
+    image: mattermost/mattermost-team-edition:${MM_IMAGE_TAG:-12.0.1}
+    platform: linux/amd64
+    ports:
+      - "127.0.0.1:${MM_BIND_PORT:-8065}:8065"
+    environment:
+      MM_SQLSETTINGS_DRIVERNAME: postgres
+      # Use lib/pq's keyword DSN. The deploy script quotes the password.
+      MM_SQLSETTINGS_DATASOURCE: "${MATTERMOST_POSTGRES_DSN:-}"
+      MM_SERVICESETTINGS_SITEURL: "${MATTERMOST_SITE_URL:-http://localhost:8065}"
+      MM_TEAMSETTINGS_ENABLEOPENSERVER: "false"
+      MM_PLUGINSETTINGS_ENABLE: "false"
+    volumes:
+      - mattermost_data:/mattermost/data
+    depends_on:
+      db-postgres:
+        condition: service_healthy
+    restart: unless-stopped
+
+  db-postgres:
+    image: postgres:15-alpine
+    environment:
+      POSTGRES_DB: mattermost
+      POSTGRES_USER: mmuser
+      POSTGRES_PASSWORD: "${DB_POSTGRES_PASSWORD:?set DB_POSTGRES_PASSWORD}"
+    volumes:
+      - postgres_data:/var/lib/postgresql/data
+    healthcheck:
+      test: ["CMD-SHELL", "PGPASSWORD=\"$$POSTGRES_PASSWORD\" psql -h127.0.0.1 -U \"$$POSTGRES_USER\" -d \"$$POSTGRES_DB\" -Atqc 'SELECT 1'"]
+      interval: 3s
+      timeout: 5s
+      retries: 40
+      start_period: 10s
+    restart: unless-stopped
+
+networks:
+  default:
+    driver: bridge
+
+volumes:
+  mattermost_data:
+  postgres_data:

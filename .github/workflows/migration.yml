@@ -1,0 +1,31 @@
+name: Mattermost migration
+
+on:
+  push:
+    branches: [migration]
+  workflow_dispatch:
+
+permissions:
+  contents: read
+
+concurrency:
+  group: mattermost-pr4
+  cancel-in-progress: false
+
+jobs:
+  migrate-and-deploy:
+    runs-on: [self-hosted, mattermost-pr4]
+    timeout-minutes: 45
+    steps:
+      - name: Checkout
+        uses: actions/checkout@v4
+        with:
+          persist-credentials: false
+
+      - name: Back up, migrate if necessary, deploy and verify
+        shell: bash
+        env:
+          DB_MYSQL_ROOT_PASSWORD: ${{ secrets.DB_MYSQL_ROOT_PASSWORD }}
+          DB_MYSQL_PASSWORD: ${{ secrets.DB_MYSQL_PASSWORD }}
+          DB_POSTGRES_PASSWORD: ${{ secrets.DB_POSTGRES_PASSWORD }}
+        run: bash scripts/migrate.sh
